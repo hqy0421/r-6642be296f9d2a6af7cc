@@ -4,6 +4,8 @@ import {inspectBoard} from "../analysis/inspection.js";
 import {summarizeProof} from "../analysis/proof-metrics.js";
 import {pathsFor} from "./artifacts.js";
 import {composite, recipe} from "../materials/recipes.js";
+import {openingMask, shiftedMask} from "../materials/offset.js";
+import {contours, pathData} from "./contours.js";
 
 export const statusNames = {planned: "待试刷", pulled: "已试刷", approved: "已确认", repeat: "需重试"};
 
@@ -13,13 +15,27 @@ function escape(value) {
   })[char]);
 }
 
-function printablePaths(board, stats, sample, overlays) {
+// 各遍按自己的整格偏移落到同一纸幅，再统一裁掉纸边之外的部分；先遍先画、后遍依次叠盖。
+function inkLayers(board, setup, analysis, passIndex) {
+  const {width, height} = board;
+  const opening = analysis?.opening ?? openingMask(board);
+  const passes = passIndex === null ? setup.passes : setup.passes.slice(0, passIndex + 1);
+  const paths = passes.map((pass, i) => {
+    const mask = shiftedMask(opening, width, height, pass.shiftX, pass.shiftY);
+    const d = pathData(contours(mask, width, height));
+    if (!d) return "";
+    return `<path data-shape="pass" data-pass="${i + 1}" fill-rule="evenodd" fill="${pass.ink}" ` +
+      `fill-opacity="${pass.cover / 100}" d="${d}"/>`;
+  });
+  return {
+    clip: `<clipPath id="sheet-edge"><rect x="0" y="0" width="${width}" height="${height}"/></clipPath>`,
+    paths: paths.join(""),
+  };
+}
+
+function overlayPaths(board, stats) {
   const paths = pathsFor(board, stats);
-  const paper = `<rect width="${board.width}" height="${board.height}" fill="${sample.paper}"/>`;
-  const opened = `<path data-shape="opening" fill-rule="evenodd" fill="${sample.final}" d="${paths.opening}"/>`;
-  if (!overlays) return [paper, opened];
   return [
-    paper, opened,
     `<path data-shape="bridge" d="${paths.gaps}" fill="none" stroke="#b77027" stroke-width=".19"/>`,
     `<path data-shape="detached" d="${paths.islands}" fill="none" stroke="#a22839" stroke-width=".21"/>`,
   ];
@@ -28,19 +44,23 @@ function printablePaths(board, stats, sample, overlays) {
 export function generateSwatch(board, setup, overlays = false, passIndex = null) {
   const paper = recipe(setup);
   const sample = composite(paper);
-  if (passIndex !== null) {
-    const selected = sample.steps[passIndex];
-    if (!selected) throw new Error("未找到这一层干样。");
-    sample.final = selected.after;
-  }
+  if (passIndex !== null && !sample.steps[passIndex]) throw new Error("未找到这一层干样。");
   const analysis = inspectBoard(board);
   const mm = boardMm(board);
+  const shifted = paper.passes.some(pass => pass.shiftX || pass.shiftY);
+  const {clip, paths} = inkLayers(board, paper, analysis, passIndex);
+  const desc = shifted
+    ? "各遍按整格偏移叠印，移出纸边的部分不印。"
+    : (overlays ? "线框标出留桥和悬空纸片。" : "按当前纸色叠墨，仅模拟试刷外观。");
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escape(board.title + " " + paper.label)}"`,
     ` width="${mm.width}mm" height="${mm.height}mm" viewBox="0 0 ${board.width} ${board.height}">`,
     `<title>${escape(board.title)} · ${escape(paper.label)} · 屏幕试色</title>`,
-    `<desc>${overlays ? "线框标出留桥和悬空纸片。" : "按当前纸色叠墨，仅模拟试刷外观。"}</desc>`,
-    ...printablePaths(board, analysis, sample, overlays),
+    `<desc>${escape(desc)}</desc>`,
+    `<defs>${clip}</defs>`,
+    `<rect width="${board.width}" height="${board.height}" fill="${paper.paper}"/>`,
+    `<g clip-path="url(#sheet-edge)">${paths}</g>`,
+    ...(overlays ? overlayPaths(board, analysis) : []),
     "</svg>",
   ].join("");
 }

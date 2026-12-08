@@ -70,14 +70,19 @@ export class Mixer {
     this.currentPass = null;
   }
 
-  addLayer(pass = {label: "", ink: "#334034", cover: 55}) {
+  addLayer(pass = {label: "", ink: "#334034", cover: 55, shiftX: 0, shiftY: 0}) {
     if (this.rows.children.length >= MAX_PASSES) return;
     const row = node("li");
     const inputs = node("div", undefined, "bar");
     const label = makeInput("text", "label", pass.label, {maxLength: 28, required: true});
     const colour = makeInput("color", "ink", pass.ink);
     const cover = makeInput("number", "cover", pass.cover, {min: 1, max: 100, step: 1, required: true});
-    inputs.append(field("墨层", label), field("墨色", colour), field("覆盖 %", cover));
+    const shiftX = makeInput("number", "shiftX", pass.shiftX ?? 0, {step: 1, title: "横向整格偏移"});
+    const shiftY = makeInput("number", "shiftY", pass.shiftY ?? 0, {step: 1, title: "纵向整格偏移"});
+    inputs.append(
+      field("墨层", label), field("墨色", colour), field("覆盖 %", cover),
+      field("横移格", shiftX), field("纵移格", shiftY),
+    );
     const moves = node("div", undefined, "bar");
     const up = action("前移", () => this.moveLayer(row, -1));
     const down = action("后移", () => this.moveLayer(row, 1));
@@ -116,6 +121,8 @@ export class Mixer {
       label: row.querySelector('[data-role="label"]').value,
       ink: row.querySelector('[data-role="ink"]').value,
       cover: row.querySelector('[data-role="cover"]').valueAsNumber,
+      shiftX: row.querySelector('[data-role="shiftX"]').valueAsNumber,
+      shiftY: row.querySelector('[data-role="shiftY"]').valueAsNumber,
     }));
     return recipe({label: fields.label.value, stock: fields.stock.value, paper: fields.paper.value,
                    notes: fields.notes.value, passes});

@@ -1,6 +1,15 @@
 import {blend, colour, contrast, readable} from "./colour.js";
 
 export const MAX_PASSES = 6;
+export const MAX_SHIFT = 96;
+
+export function shiftCell(value, label) {
+  if (value === undefined || value === null) return 0;
+  if (!Number.isInteger(value) || Math.abs(value) > MAX_SHIFT) {
+    throw new Error(label + "的整格偏移须为 -" + MAX_SHIFT + " 至 " + MAX_SHIFT + " 的整数。");
+  }
+  return value;
+}
 
 export function words(source, label, length, optional = false) {
   if (typeof source !== "string") {
@@ -30,13 +39,29 @@ export function recipe(input) {
   if (!Array.isArray(input.passes) || !input.passes.length || input.passes.length > MAX_PASSES) {
     throw new Error("每张试刷需要 1 至 " + MAX_PASSES + " 层墨。");
   }
-  const passes = input.passes.map(item => {
+  const passes = input.passes.map((item, index) => {
     if (!item || !Number.isInteger(item.cover) || item.cover < 1 || item.cover > 100) {
       throw new Error("各层的上墨强度须为 1 至 100 的整数。");
     }
-    return {label: words(item.label, "墨层名称", 28), ink: colour(item.ink, "墨色"), cover: item.cover};
+    const layer = "第 " + (index + 1) + " 层";
+    return {
+      label: words(item.label, "墨层名称", 28),
+      ink: colour(item.ink, "墨色"),
+      cover: item.cover,
+      shiftX: shiftCell(item.shiftX, layer + "横向"),
+      shiftY: shiftCell(item.shiftY, layer + "纵向"),
+    };
   });
   return {label, stock, paper, notes, passes};
+}
+
+// 常用配方预设只描述墨色与覆盖，不带走某一回试刷的整格偏移。
+export function ordinaryRecipe(input) {
+  const plan = recipe(input);
+  return {
+    ...plan,
+    passes: plan.passes.map(({shiftX, shiftY, ...pass}) => pass),
+  };
 }
 
 export const recipes = [

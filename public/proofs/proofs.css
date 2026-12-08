@@ -204,6 +204,10 @@ input[type=color] {
 .passes input[type=number] {
   width: 4.7rem;
 }
+.passes input[data-role=shiftX],
+.passes input[data-role=shiftY] {
+  width: 4.1rem;
+}
 .passes input[type=text] {
   min-width: 7.6rem;
   max-width: 12rem;

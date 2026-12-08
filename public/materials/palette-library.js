@@ -1,4 +1,4 @@
-import {recipe, words} from "./recipes.js";
+import {ordinaryRecipe, words} from "./recipes.js";
 
 export const LIBRARY_KEY = "stencilgap.palette-desk.v1";
 const MAX_SAVED = 24;
@@ -13,7 +13,7 @@ function decodeLibrary(value) {
   }
   const items = value.items.map(item => ({
     name: words(item?.name, "收藏名", 42),
-    recipe: recipe(item?.recipe),
+    recipe: ordinaryRecipe(item?.recipe),
   }));
   if (new Set(items.map(item => aliases(item.name))).size !== items.length) {
     throw new Error("常用配方有重复名称。");
@@ -39,7 +39,7 @@ function save(storage, items) {
 
 export function addRecipe(storage, name, input) {
   const clean = words(name, "收藏名", 42);
-  const custom = {name: clean, recipe: recipe(input)};
+  const custom = {name: clean, recipe: ordinaryRecipe(input)};
   const items = getLibrary(storage);
   if (items.some(item => aliases(item.name) === aliases(clean))) {
     throw new Error("已存在这个收藏名，请另取一个名称。");
